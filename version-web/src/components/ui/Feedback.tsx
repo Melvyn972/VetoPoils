@@ -62,7 +62,7 @@ export function EmptyState({
   }
   return (
     <div
-      className={`relative flex flex-col items-center overflow-hidden rounded-[20px] border border-dashed border-line bg-surface/70 text-center ${
+      className={`relative flex flex-col items-center overflow-hidden rounded-[20px] bg-surface/70 text-center ${
         compact ? 'gap-3 px-5 py-7' : 'gap-4 px-6 py-12'
       }`}
     >

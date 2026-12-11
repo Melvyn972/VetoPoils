@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 
 import { AnalyticsRoot } from './components/analytics/AnalyticsRoot'
 import { RequireOwner } from './components/auth/RequireOwner'
@@ -26,11 +26,11 @@ const DashboardPage = lazy(() => ownerPages().then((module) => ({ default: modul
 const AnimalsPage = lazy(() => ownerPages().then((module) => ({ default: module.AnimalsPage })))
 const NewAnimalPage = lazy(() => ownerPages().then((module) => ({ default: module.NewAnimalPage })))
 const RemindersPage = lazy(() => ownerPages().then((module) => ({ default: module.RemindersPage })))
-const SharesPage = lazy(() => ownerPages().then((module) => ({ default: module.SharesPage })))
 const PartnersPage = lazy(() => ownerPages().then((module) => ({ default: module.PartnersPage })))
 const AccountPage = lazy(() => ownerPages().then((module) => ({ default: module.AccountPage })))
 const AnimalPage = lazy(() => import('./pages/owner/AnimalPages').then((module) => ({ default: module.AnimalPage })))
-const QrShortcut = lazy(() => import('./pages/owner/OwnerLayout').then((module) => ({ default: module.QrShortcut })))
+const VetCodePage = lazy(() => import('./pages/owner/VetCodePage').then((module) => ({ default: module.VetCodePage })))
+const SharesPage = lazy(() => import('./pages/owner/SharesPage').then((module) => ({ default: module.SharesPage })))
 const VetAccessPage = lazy(() => import('./pages/VetAccessPage').then((module) => ({ default: module.VetAccessPage })))
 const ConsultationPage = lazy(() => import('./pages/ConsultationPage').then((module) => ({ default: module.ConsultationPage })))
 const SuccessPage = lazy(() => import('./pages/SuccessPage').then((module) => ({ default: module.SuccessPage })))
@@ -40,6 +40,23 @@ const VetAccountPage = lazy(() => import('./pages/vet/VetAccountPage').then((mod
 
 function Owner({ children }: { children: ReactNode }) {
   return <RequireOwner>{children}</RequireOwner>
+}
+
+// Ancienne URL /analyse : redirige vers l’onglet Document fusionné
+function RedirectAnimalAnalyse() {
+  const { animalId } = useParams()
+  return <Navigate to={`/espace/animaux/${animalId}/documents`} replace />
+}
+
+// Ancien onglet Code de la fiche : redirige vers la page dédiée
+function RedirectAnimalCode() {
+  const { animalId } = useParams()
+  return <Navigate to={`/espace/code?animal=${animalId}`} replace />
+}
+
+// Ancien onglet Partage de la fiche : redirige vers la page Partage
+function RedirectAnimalPartage() {
+  return <Navigate to="/espace/partage" replace />
 }
 
 function RouteFallback() {
@@ -80,19 +97,19 @@ function App() {
               <Route path="/espace/animaux/:animalId/modifier" element={<Owner><AnimalPage section="modifier" /></Owner>} />
               <Route path="/espace/animaux/:animalId/historique" element={<Owner><AnimalPage section="historique" /></Owner>} />
               <Route path="/espace/animaux/:animalId/documents" element={<Owner><AnimalPage section="documents" /></Owner>} />
-              <Route path="/espace/animaux/:animalId/analyse" element={<Owner><AnimalPage section="analyse" /></Owner>} />
-              <Route path="/espace/animaux/:animalId/code" element={<Owner><AnimalPage section="code" /></Owner>} />
+              <Route path="/espace/animaux/:animalId/analyse" element={<Owner><RedirectAnimalAnalyse /></Owner>} />
+              <Route path="/espace/animaux/:animalId/code" element={<Owner><RedirectAnimalCode /></Owner>} />
               <Route path="/espace/animaux/:animalId/rappels" element={<Owner><AnimalPage section="rappels" /></Owner>} />
-              <Route path="/espace/animaux/:animalId/partage" element={<Owner><AnimalPage section="partage" /></Owner>} />
+              <Route path="/espace/animaux/:animalId/partage" element={<Owner><RedirectAnimalPartage /></Owner>} />
               <Route path="/espace/animaux/:animalId/journal" element={<Owner><AnimalPage section="journal" /></Owner>} />
               <Route path="/espace/animaux/:animalId/budget" element={<Owner><AnimalPage section="budget" /></Owner>} />
               <Route path="/espace/animaux/:animalId/score" element={<Owner><AnimalPage section="score" /></Owner>} />
               <Route path="/espace/animaux/:animalId/pdf" element={<Owner><AnimalPage section="pdf" /></Owner>} />
               <Route path="/espace/rappels" element={<Owner><RemindersPage /></Owner>} />
+              <Route path="/espace/code" element={<Owner><VetCodePage /></Owner>} />
               <Route path="/espace/partage" element={<Owner><SharesPage /></Owner>} />
               <Route path="/espace/partenaires" element={<Owner><PartnersPage /></Owner>} />
               <Route path="/espace/compte" element={<Owner><AccountPage /></Owner>} />
-              <Route path="/espace/code" element={<Owner><QrShortcut /></Owner>} />
 
               <Route path="/mes-patients" element={<RequireVetAuth><VetPatientsPage /></RequireVetAuth>} />
               <Route path="/animal/:animalId" element={<RequireVetAuth><VetAnimalPage /></RequireVetAuth>} />

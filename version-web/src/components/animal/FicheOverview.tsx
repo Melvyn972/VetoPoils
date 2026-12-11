@@ -184,7 +184,7 @@ function AccessCard({ animalId, tokens }: { animalId: string; tokens: VetAccessT
           </p>
         </>
       )}
-      <Link to={`/espace/animaux/${animalId}/code`} className="mt-auto pt-4 font-body text-sm font-semibold text-primary">
+      <Link to={`/espace/code?animal=${animalId}`} className="mt-auto pt-4 font-body text-sm font-semibold text-primary">
         Gérer l’accès
       </Link>
     </section>

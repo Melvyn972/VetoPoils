@@ -50,8 +50,8 @@ export function FileField({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={[
-          'file-drop rounded-[16px] border border-dashed p-4 transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-primary/15',
-          dragging ? 'is-dragging border-primary bg-mint-soft' : 'border-[#cfd8d4] bg-[#fbfcfc]',
+          'file-drop rounded-[16px] p-4 transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-primary/15',
+          dragging ? 'is-dragging bg-mint-soft' : 'bg-[#fbfcfc]',
         ].join(' ')}
       >
         {file ? (

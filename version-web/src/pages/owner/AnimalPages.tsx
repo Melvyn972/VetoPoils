@@ -1,9 +1,9 @@
-import QRCode from 'qrcode'
 import { useEffect, useState, type ComponentType, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 
 import { AnimalAvatar } from '../../components/animal/AnimalAvatar'
 import { FicheOverview } from '../../components/animal/FicheOverview'
+import { ReminderCalendar } from '../../components/animal/ReminderCalendar'
 import {
   IconBell,
   IconBook,
@@ -12,9 +12,6 @@ import {
   IconHeart,
   IconPaw,
   IconPrinter,
-  IconQr,
-  IconScan,
-  IconShare,
   IconWallet,
   type IconProps,
 } from '../../components/icons/Icons'
@@ -44,15 +41,9 @@ import {
   fetchHealthHistory,
   fetchMedicalEvents,
   fetchReminders,
-  fetchShares,
-  fetchVetTokens,
-  generateVetToken,
-  inviteShare,
   persistHealthScore,
   postponeReminder,
   rejectMedicalEvent,
-  revokeShare,
-  revokeVetToken,
   archiveAnimal,
   updateAnimal,
   updateReminderStatus,
@@ -65,10 +56,10 @@ import { documentCategoryLabels, expenseCategoryLabels, expensesToCsv, type Expe
 import { buildVetDossierHtml } from '../../lib/dossier'
 import { downloadText, fileToBase64 } from '../../lib/download'
 import { getErrorMessage } from '../../lib/errors'
-import { ageLabel, countdownLabel, formatEuro, formatShortDate } from '../../lib/format'
+import { ageLabel, formatEuro, formatShortDate } from '../../lib/format'
 import { scoreVerdict } from '../../components/ui/chartUtils'
 import { computeHealthScore } from '../../lib/healthScore'
-import { MEDICAL_EVENT_TYPES, REMINDER_TYPES, getInvitationStatusLabel, getMedicalEventTypeLabel, getReminderStatusLabel, getShareRoleLabel } from '../../lib/medicalLabels'
+import { MEDICAL_EVENT_TYPES, REMINDER_TYPES, getMedicalEventTypeLabel, getReminderStatusLabel } from '../../lib/medicalLabels'
 import {
   categoryToMedicalEventType,
   expenseCategoryFromDocument,
@@ -80,7 +71,7 @@ import {
 } from '../../lib/ocr'
 import { printHtmlDocument } from '../../lib/print'
 import { rememberAnimal } from '../../lib/routes'
-import type { Animal, AnimalAccess, DailyLog, Expense, MedicalEvent, PartageRole, Reminder } from '../../types/owner'
+import type { Animal, AnimalAccess, DailyLog, Expense, MedicalEvent, Reminder } from '../../types/owner'
 import { OwnerLayout } from './OwnerLayout'
 
 export type AnimalSection =
@@ -88,10 +79,7 @@ export type AnimalSection =
   | 'modifier'
   | 'historique'
   | 'documents'
-  | 'analyse'
-  | 'code'
   | 'rappels'
-  | 'partage'
   | 'journal'
   | 'budget'
   | 'score'
@@ -105,11 +93,8 @@ const links: Array<{
 }> = [
   { section: 'fiche', label: 'Fiche', suffix: '', Icon: IconPaw },
   { section: 'historique', label: 'Historique', suffix: '/historique', Icon: IconClock },
-  { section: 'documents', label: 'Documents', suffix: '/documents', Icon: IconFile },
-  { section: 'analyse', label: 'Analyse', suffix: '/analyse', Icon: IconScan },
-  { section: 'code', label: 'Code', suffix: '/code', Icon: IconQr },
+  { section: 'documents', label: 'Document', suffix: '/documents', Icon: IconFile },
   { section: 'rappels', label: 'Rappels', suffix: '/rappels', Icon: IconBell },
-  { section: 'partage', label: 'Partage', suffix: '/partage', Icon: IconShare },
   { section: 'journal', label: 'Journal', suffix: '/journal', Icon: IconBook },
   { section: 'budget', label: 'Budget', suffix: '/budget', Icon: IconWallet },
   { section: 'score', label: 'Score', suffix: '/score', Icon: IconHeart },
@@ -177,13 +162,14 @@ export function AnimalPage({ section }: { section: AnimalSection }) {
           {section === 'fiche' ? <Fiche animal={animal} access={access} onChange={setAnimal} /> : null}
           {section === 'modifier' ? <EditAnimal animal={animal} onChange={setAnimal} /> : null}
           {section === 'historique' ? <Timeline animalId={animal.id} canWrite={Boolean(access?.canWrite)} /> : null}
-          {section === 'documents' ? <Documents animalId={animal.id} /> : null}
-          {section === 'analyse' ? (
-            <ScanReview animal={animal} userId={user?.id ?? ''} canWrite={Boolean(access?.canWrite)} />
+          {section === 'documents' ? (
+            <DocumentsSection
+              animal={animal}
+              userId={user?.id ?? ''}
+              canWrite={Boolean(access?.canWrite)}
+            />
           ) : null}
-          {section === 'code' ? <CodePanel animal={animal} canWrite={Boolean(access?.canWrite)} /> : null}
           {section === 'rappels' ? <AnimalReminders animalId={animal.id} canWrite={Boolean(access?.canWrite)} /> : null}
-          {section === 'partage' ? <SharePanel animalId={animal.id} canManage={Boolean(access?.canManageShares)} /> : null}
           {section === 'journal' ? (
             <Journal animalId={animal.id} userId={user?.id ?? ''} canWrite={Boolean(access?.canWriteDailyLog)} />
           ) : null}
@@ -360,29 +346,34 @@ function Timeline({ animalId, canWrite }: { animalId: string; canWrite: boolean 
   }, [animalId])
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <ul className="flex flex-col gap-3">
-        {events.map((event) => (
-          <li key={event.id} className="rounded-3xl bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-body text-sm font-semibold">{event.titre || getMedicalEventTypeLabel(event.type)}</p>
-              <EventStatusBadge status={event.status} />
-            </div>
-            <p className="mt-1 font-body text-xs text-muted">{formatShortDate(event.date_event)}</p>
-            {event.diagnostic ? <p className="mt-2 font-body text-sm">{event.diagnostic}</p> : null}
-            {event.traitement ? <p className="font-body text-sm text-muted">{event.traitement}</p> : null}
-            {event.status === 'pending' && canWrite ? (
-              <div className="mt-3 flex gap-2">
-                <Button fullWidth={false} onClick={() => void validateMedicalEvent(event.id).then(reload)}>Valider</Button>
-                <Button fullWidth={false} variant="danger" onClick={() => void rejectMedicalEvent(event.id).then(reload)}>
-                  Refuser
-                </Button>
+    <div className="mx-auto grid w-full max-w-xl gap-6">
+      {events.length === 0 ? (
+        <p className="font-body text-sm text-muted">
+          Aucun événement pour cet animal. Le prochain se crée dans le formulaire.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {events.map((event) => (
+            <li key={event.id} className="rounded-3xl bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-body text-sm font-semibold">{event.titre || getMedicalEventTypeLabel(event.type)}</p>
+                <EventStatusBadge status={event.status} />
               </div>
-            ) : null}
-          </li>
-        ))}
-        {events.length === 0 ? <p className="font-body text-sm text-muted">Aucun événement.</p> : null}
-      </ul>
+              <p className="mt-1 font-body text-xs text-muted">{formatShortDate(event.date_event)}</p>
+              {event.diagnostic ? <p className="mt-2 font-body text-sm">{event.diagnostic}</p> : null}
+              {event.traitement ? <p className="font-body text-sm text-muted">{event.traitement}</p> : null}
+              {event.status === 'pending' && canWrite ? (
+                <div className="mt-3 flex gap-2">
+                  <Button fullWidth={false} onClick={() => void validateMedicalEvent(event.id).then(reload)}>Valider</Button>
+                  <Button fullWidth={false} variant="danger" onClick={() => void rejectMedicalEvent(event.id).then(reload)}>
+                    Refuser
+                  </Button>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
       {canWrite ? (
         <form
           className="flex flex-col gap-3 rounded-3xl bg-surface p-4"
@@ -422,11 +413,34 @@ function Timeline({ animalId, canWrite }: { animalId: string; canWrite: boolean 
   )
 }
 
-function Documents({ animalId }: { animalId: string }) {
+function DocumentsSection({
+  animal,
+  userId,
+  canWrite,
+}: {
+  animal: Animal
+  userId: string
+  canWrite: boolean
+}) {
+  const [listKey, setListKey] = useState(0)
+  return (
+    <div className="mx-auto grid w-full max-w-xl gap-8">
+      <ScanReview
+        animal={animal}
+        userId={userId}
+        canWrite={canWrite}
+        onSaved={() => setListKey((key) => key + 1)}
+      />
+      <Documents animalId={animal.id} refreshKey={listKey} />
+    </div>
+  )
+}
+
+function Documents({ animalId, refreshKey = 0 }: { animalId: string; refreshKey?: number }) {
   const [rows, setRows] = useState<Array<{ id: string; file_name: string; category_ocr: string | null }>>([])
   useEffect(() => {
     fetchDocuments(animalId).then(setRows).catch(() => setRows([]))
-  }, [animalId])
+  }, [animalId, refreshKey])
   return (
     <ul className="flex flex-col gap-2">
       {rows.map((row) => (
@@ -440,7 +454,17 @@ function Documents({ animalId }: { animalId: string }) {
   )
 }
 
-function ScanReview({ animal, userId, canWrite }: { animal: Animal; userId: string; canWrite: boolean }) {
+function ScanReview({
+  animal,
+  userId,
+  canWrite,
+  onSaved,
+}: {
+  animal: Animal
+  userId: string
+  canWrite: boolean
+  onSaved?: () => void
+}) {
   const [file, setFile] = useState<File | null>(null)
   const [draft, setDraft] = useState<OcrExtraction | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -510,6 +534,7 @@ function ScanReview({ animal, userId, canWrite }: { animal: Animal; userId: stri
       setInfo('Document enregistré dans le dossier.')
       setFile(null)
       setDraft(null)
+      onSaved?.()
     } catch (saveError) {
       setError(getErrorMessage(saveError))
     } finally {
@@ -520,7 +545,7 @@ function ScanReview({ animal, userId, canWrite }: { animal: Animal; userId: stri
   if (!canWrite) return <p className="font-body text-sm text-muted">Lecture seule : l’analyse est réservée au propriétaire.</p>
 
   return (
-    <div className="grid max-w-2xl gap-4">
+    <div className="grid gap-4">
       <FileField label="Document à analyser" hint="Photo ou PDF lisible. Les champs ci-dessous sont pré-remplis, vérifiez-les avant d’enregistrer." accept="image/*,application/pdf" file={file} onFile={setFile} />
       <Button disabled={!file || busy} onClick={() => void analyze()}>{busy ? 'Analyse…' : 'Analyser'}</Button>
       {draft ? (
@@ -574,71 +599,6 @@ function ScanReview({ animal, userId, canWrite }: { animal: Animal; userId: stri
   )
 }
 
-function CodePanel({ animal, canWrite }: { animal: Animal; canWrite: boolean }) {
-  const [code, setCode] = useState<string | null>(null)
-  const [expires, setExpires] = useState<string | null>(null)
-  const [label, setLabel] = useState('')
-  const [image, setImage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetchVetTokens(animal.id)
-      .then((rows) => {
-        const active = rows.find((row) => row.statut === 'actif' && new Date(row.expire_le).getTime() > Date.now())
-        if (!active) return
-        setCode(active.token)
-        setExpires(active.expire_le)
-      })
-      .catch((loadError) => setError(getErrorMessage(loadError)))
-  }, [animal.id])
-
-  useEffect(() => {
-    if (!expires) return
-    const timer = window.setInterval(() => setLabel(countdownLabel(expires)), 1000)
-    setLabel(countdownLabel(expires))
-    return () => window.clearInterval(timer)
-  }, [expires])
-
-  useEffect(() => {
-    if (!code) return
-    const url = `${window.location.origin}/consultation?token=${code}`
-    void QRCode.toDataURL(url, { margin: 1, width: 280 }).then(setImage)
-  }, [code])
-
-  if (!canWrite) return <p className="font-body text-sm text-muted">Seul le propriétaire peut générer un code.</p>
-
-  const generate = () => {
-    void generateVetToken(animal.id)
-      .then((row) => {
-        setCode(row.token)
-        setExpires(row.expire_le)
-      })
-      .catch((generateError) => setError(getErrorMessage(generateError)))
-  }
-  const revoke = () => {
-    if (!code) return
-    void revokeVetToken(code).then(() => { setCode(null); setImage(null) })
-  }
-
-  return (
-    <section className="mx-auto max-w-md rounded-3xl bg-surface p-5 text-center">
-      <h2 className="font-title text-lg font-semibold">Code vétérinaire, 4 heures</h2>
-      <p className="mt-2 font-body text-sm text-muted">Le vétérinaire ouvre le dossier, puis le code s’éteint.</p>
-      {code ? (
-        <div className="mt-4 flex flex-col items-center gap-3">
-          <p className="font-title text-[2rem] font-semibold tracking-[0.34em]" data-testid="vet-code">{code}</p>
-          <p className="font-body text-sm text-muted">Temps restant : {label}</p>
-          {image ? <img src={image} alt="QR du code vétérinaire" className="h-44 w-44" /> : null}
-          <Button variant="ghost" onClick={revoke}>Révoquer</Button>
-        </div>
-      ) : (
-        <Button className="mt-4" onClick={generate}>Générer un code</Button>
-      )}
-      {error ? <FormAlert>{error}</FormAlert> : null}
-    </section>
-  )
-}
-
 function AnimalReminders({ animalId, canWrite }: { animalId: string; canWrite: boolean }) {
   const [rows, setRows] = useState<Reminder[]>([])
   const [titre, setTitre] = useState('')
@@ -656,25 +616,39 @@ function AnimalReminders({ animalId, canWrite }: { animalId: string; canWrite: b
   }, [animalId])
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-      <ul className="flex flex-col gap-2">
-        {rows.length === 0 ? <li className="font-body text-sm text-muted">Aucun rappel pour cet animal. Le prochain se crée dans le formulaire.</li> : null}
-        {rows.map((row) => (
-          <li key={row.id} className="rounded-2xl bg-surface p-4">
-            <p className="font-body text-sm font-semibold">{row.titre}</p>
-            <p className="font-body text-xs text-muted">{formatShortDate(row.date_echeance)} · {getReminderStatusLabel(row.statut)}</p>
-            {canWrite && row.statut === 'actif' ? (
-              <div className="mt-2 flex gap-2">
-                <Button fullWidth={false} variant="secondary" onClick={() => void updateReminderStatus(row.id, 'termine').then(reload)}>Terminer</Button>
-                <Button fullWidth={false} variant="ghost" onClick={() => void postponeReminder(row).then(reload)}>Reporter 7 jours</Button>
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_1fr]">
+      <div className="grid gap-4 content-start">
+        <ReminderCalendar reminders={rows} />
+        {rows.length === 0 ? (
+          <p className="font-body text-sm text-muted">
+            Aucun rappel pour cet animal. Le prochain se crée dans le formulaire.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {rows.map((row) => (
+              <li key={row.id} className="rounded-2xl bg-surface p-4">
+                <p className="font-body text-sm font-semibold">{row.titre}</p>
+                <p className="font-body text-xs text-muted">
+                  {formatShortDate(row.date_echeance)} · {getReminderStatusLabel(row.statut)}
+                </p>
+                {canWrite && row.statut === 'actif' ? (
+                  <div className="mt-2 flex gap-2">
+                    <Button fullWidth={false} variant="secondary" onClick={() => void updateReminderStatus(row.id, 'termine').then(reload)}>
+                      Terminer
+                    </Button>
+                    <Button fullWidth={false} variant="ghost" onClick={() => void postponeReminder(row).then(reload)}>
+                      Reporter 7 jours
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {canWrite ? (
         <form
-          className="flex flex-col gap-3 rounded-3xl bg-surface p-4"
+          className="flex h-fit flex-col gap-3 rounded-3xl bg-surface p-4"
           onSubmit={(event) => {
             event.preventDefault()
             void createReminder({ animal_id: animalId, titre, date_echeance: date, type: type as Reminder['type'] })
@@ -691,78 +665,29 @@ function AnimalReminders({ animalId, canWrite }: { animalId: string; canWrite: b
           {error ? <FormAlert>{error}</FormAlert> : null}
           <Button type="submit">Créer le rappel</Button>
         </form>
-      ) : null}
+      ) : (
+        <p className="font-body text-sm text-muted">Lecture seule : seul le propriétaire peut créer un rappel.</p>
+      )}
     </div>
   )
 }
 
-function SharePanel({ animalId, canManage }: { animalId: string; canManage: boolean }) {
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<PartageRole>('read_only')
-  const [rows, setRows] = useState<Array<{ id: string; email_invite: string; role: string; statut: string }>>([])
-  const [error, setError] = useState<string | null>(null)
+const journalEntryTypes = [
+  { value: 'repas', label: 'Repas' },
+  { value: 'sortie', label: 'Sortie' },
+] as const
 
-  function reload() {
-    fetchShares(animalId).then(setRows).catch((loadError) => setError(getErrorMessage(loadError)))
-  }
-  useEffect(() => {
-    reload()
-    // Le rechargement est relancé explicitement après chaque écriture.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [animalId])
+type JournalEntryType = (typeof journalEntryTypes)[number]['value']
 
-  return (
-    <div className="grid max-w-xl gap-4">
-      <p className="font-body text-sm text-muted">
-        L’invitation part par e-mail. Lecture pour la famille, contribution pour le pet-sitter (journal).
-      </p>
-      {canManage ? (
-        <form
-          className="grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void inviteShare(animalId, email, role)
-              .then(() => {
-                setEmail('')
-                reload()
-              })
-              .catch((saveError) => setError(getErrorMessage(saveError)))
-          }}
-        >
-          <Input label="E-mail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          <SelectField
-            label="Rôle"
-            value={role}
-            onChange={(value) => setRole(value as PartageRole)}
-            options={[
-              { value: 'read_only', label: 'Famille - lecture' },
-              { value: 'contributor', label: 'Pet-sitter - journal' },
-            ]}
-          />
-          <Button type="submit">Envoyer l’invitation</Button>
-        </form>
-      ) : null}
-      {error ? <FormAlert>{error}</FormAlert> : null}
-      <ul className="flex flex-col gap-2">
-        {rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-            <span className="font-body text-sm">{row.email_invite} · {getShareRoleLabel(row.role)} · {getInvitationStatusLabel(row.statut)}</span>
-            {canManage && row.statut !== 'revoquee' ? (
-              <Button fullWidth={false} variant="danger" onClick={() => void revokeShare(row.id).then(reload)}>
-                Révoquer l’accès
-              </Button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+function journalEntryTypeLabel(row: DailyLog) {
+  if (row.repas) return 'Repas'
+  if (row.sortie) return 'Sortie'
+  return 'Note'
 }
 
 function Journal({ animalId, userId, canWrite }: { animalId: string; userId: string; canWrite: boolean }) {
   const [rows, setRows] = useState<DailyLog[]>([])
-  const [repas, setRepas] = useState('')
-  const [sortie, setSortie] = useState('')
+  const [entryType, setEntryType] = useState<JournalEntryType>('repas')
   const [comportement, setComportement] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -777,16 +702,22 @@ function Journal({ animalId, userId, canWrite }: { animalId: string; userId: str
   }, [animalId])
 
   return (
-    <div className="grid gap-4">
+    <div className="mx-auto grid w-full max-w-xl gap-4">
       {canWrite ? (
         <form
           className="grid gap-3 rounded-3xl bg-surface p-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void createDailyLog({ animal_id: animalId, cree_par: userId, repas, sortie, comportement, notes })
+            void createDailyLog({
+              animal_id: animalId,
+              cree_par: userId,
+              repas: entryType === 'repas' ? 'Repas' : undefined,
+              sortie: entryType === 'sortie' ? 'Sortie' : undefined,
+              comportement,
+              notes,
+            })
               .then(() => {
-                setRepas('')
-                setSortie('')
+                setEntryType('repas')
                 setComportement('')
                 setNotes('')
                 reload()
@@ -794,22 +725,42 @@ function Journal({ animalId, userId, canWrite }: { animalId: string; userId: str
               .catch((saveError) => setError(getErrorMessage(saveError)))
           }}
         >
-          <Input label="Repas" value={repas} onChange={(event) => setRepas(event.target.value)} />
-          <Input label="Sortie" value={sortie} onChange={(event) => setSortie(event.target.value)} />
-          <Input label="Comportement" value={comportement} onChange={(event) => setComportement(event.target.value)} />
-          <Textarea label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+          <SelectField
+            label="Type d’entrée"
+            value={entryType}
+            onChange={(value) => setEntryType(value as JournalEntryType)}
+            options={journalEntryTypes.map((option) => ({ value: option.value, label: option.label }))}
+            required
+          />
+          <Textarea
+            label="Comportement"
+            value={comportement}
+            onChange={(event) => setComportement(event.target.value)}
+          />
+          <Textarea label="Note" value={notes} onChange={(event) => setNotes(event.target.value)} />
           <Button type="submit">Ajouter au journal</Button>
         </form>
       ) : (
         <p className="font-body text-sm text-muted">Le journal s’écrit par le propriétaire ou un pet-sitter invité.</p>
       )}
       {error ? <FormAlert>{error}</FormAlert> : null}
-      {rows.length === 0 ? <p className="font-body text-sm text-muted">Le journal est vide. Le premier repas, la première sortie ou une note suffit.</p> : null}
+      {rows.length === 0 ? (
+        <p className="font-body text-sm text-muted">Le journal est vide. Ajoutez un repas, une sortie ou une note.</p>
+      ) : null}
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
           <li key={row.id} className="rounded-2xl bg-surface px-4 py-3 font-body text-sm">
-            <span className="text-muted">{formatShortDate(row.date_journal)}</span>
-            <p>{[row.repas, row.sortie, row.comportement, row.notes].filter(Boolean).join(' · ') || 'Note vide'}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted">{formatShortDate(row.date_journal)}</span>
+              <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
+                {journalEntryTypeLabel(row)}
+              </span>
+            </div>
+            {row.comportement ? <p className="mt-2">{row.comportement}</p> : null}
+            {row.notes ? <p className={`text-muted ${row.comportement ? 'mt-1' : 'mt-2'}`}>{row.notes}</p> : null}
+            {!row.comportement && !row.notes ? (
+              <p className="mt-2 text-muted">Aucune précision</p>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -957,7 +908,7 @@ function ScorePanel({ animal, onChange }: { animal: Animal; onChange: (animal: A
   }, [animal.id])
 
   return (
-    <section className="surface max-w-xl p-5 sm:p-7">
+    <section className="surface mx-auto w-full max-w-xl p-5 sm:p-7">
       {error ? <FormAlert>{error}</FormAlert> : null}
       <div className="flex flex-wrap items-center gap-6">
         <ScoreRing score={score} size={148} stroke={12} />
@@ -987,7 +938,7 @@ function PdfPanel({ animal }: { animal: Animal }) {
   const [error, setError] = useState<string | null>(null)
 
   return (
-    <section className="surface max-w-xl p-6">
+    <section className="surface mx-auto w-full max-w-xl p-6">
       <h2 className="font-title text-xl font-semibold">Le dossier complet, en un PDF</h2>
       <p className="mt-2 font-body text-sm leading-relaxed text-muted">L’impression ouvre la boîte de dialogue du navigateur. Enregistrez en PDF depuis cette fenêtre.</p>
       <ul className="mt-4 flex flex-wrap gap-2">
