@@ -6,7 +6,6 @@ import { PageHeader } from '../../components/layout/AppShell'
 import { PartnerSuggestions } from '../../components/partners/PartnerSuggestions'
 import {
   IconBell,
-  IconDownload,
   IconFile,
   IconPaw,
   IconPlus,
@@ -17,33 +16,24 @@ import {
 import { EventStatusBadge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Donut, ScoreRing } from '../../components/ui/Charts'
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState, ErrorState, ListSkeleton } from '../../components/ui/Feedback'
 import { FormAlert } from '../../components/ui/FormAlert'
 import { Input } from '../../components/ui/Input'
 import { SelectField } from '../../components/ui/SelectField'
-import { Toggle } from '../../components/ui/Toggle'
 import { useAuth } from '../../context/AuthContext'
 import {
   createAnimal,
-  deleteAccount,
-  exportAccountData,
   fetchAnimals,
   fetchExpenses,
   fetchRecentEvents,
   fetchReminders,
-  updateOwnerProfile,
 } from '../../features/owner/api'
 import { useAsync } from '../../hooks/useAsync'
-import { storeConsent, getStoredConsent } from '../../lib/analytics'
 import { expenseCategoryLabels, type ExpenseCategory } from '../../lib/cdc'
-import { downloadText } from '../../lib/download'
 import { getErrorMessage } from '../../lib/errors'
 import { ageLabel, daysUntil, formatEuro, formatShortDate } from '../../lib/format'
-import { ThemeChoiceControl } from '../../components/theme/ThemeChoice'
 import { getMedicalEventTypeLabel, getReminderStatusLabel } from '../../lib/medicalLabels'
 import { rememberAnimal } from '../../lib/routes'
-import { requireSupabase } from '../../lib/supabase'
 import type { Animal, Expense, Reminder } from '../../types/owner'
 import { OwnerLayout } from './OwnerLayout'
 
@@ -470,158 +460,6 @@ export function PartnersPage() {
           action={<ButtonLink to="/espace/animaux/nouveau">Ajouter un animal</ButtonLink>}
         />
       ) : null}
-    </OwnerLayout>
-  )
-}
-
-export function AccountPage() {
-  const { user, profile, refreshAccount, signOut } = useAuth()
-  const [nom, setNom] = useState(profile?.nom ?? '')
-  const [prenom, setPrenom] = useState(profile?.prenom ?? '')
-  const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [consent, setConsent] = useState(getStoredConsent())
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [notificationsEnabled, setNotificationsEnabled] = useState(
-    Boolean(profile?.notifications_push_enabled),
-  )
-  const [notificationsBusy, setNotificationsBusy] = useState(false)
-
-  async function saveProfile(event: FormEvent) {
-    event.preventDefault()
-    if (!user) return
-    try {
-      await updateOwnerProfile(user.id, { nom, prenom })
-      await refreshAccount()
-      setMessage('Profil enregistré.')
-      setError(null)
-    } catch (saveError) {
-      setError(getErrorMessage(saveError))
-    }
-  }
-
-  async function toggleNotifications(enabled: boolean) {
-    if (!user || notificationsBusy) return
-    const previous = notificationsEnabled
-    setNotificationsEnabled(enabled)
-    setNotificationsBusy(true)
-    const { error: updateError } = await requireSupabase()
-      .from('profiles')
-      .update({ notifications_push_enabled: enabled })
-      .eq('id', user.id)
-    setNotificationsBusy(false)
-    if (updateError) {
-      setNotificationsEnabled(previous)
-      setError(getErrorMessage(updateError))
-      return
-    }
-    await refreshAccount()
-    setError(null)
-  }
-
-  return (
-    <OwnerLayout>
-      <PageHeader
-        eyebrow="Compte"
-        title="Paramètres"
-        description={`${[prenom, nom].filter(Boolean).join(' ') || 'Votre compte'} · ${user?.email ?? ''}`}
-      />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <form onSubmit={saveProfile} className="surface grid gap-4 p-5">
-          <h2 className="font-title text-lg font-semibold">Profil</h2>
-          <Input label="Prénom" value={prenom} onChange={(event) => setPrenom(event.target.value)} />
-          <Input label="Nom" value={nom} onChange={(event) => setNom(event.target.value)} />
-          <p className="font-body text-sm text-muted">{user?.email}</p>
-          {error ? <FormAlert>{error}</FormAlert> : null}
-          {message ? <p role="status" className="font-body text-sm text-primary">{message}</p> : null}
-          <Button type="submit">Enregistrer</Button>
-        </form>
-        <section className="surface space-y-3 p-5">
-          <h2 className="font-title text-lg font-semibold">Thème</h2>
-          <p className="font-body text-sm text-muted">Système suit cet appareil. Clair et sombre restent fixes. La page d’accueil publique reste sur le papier clair.</p>
-          <ThemeChoiceControl />
-        </section>
-        <section className="surface space-y-3 p-5 h-fit">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-lg font-semibold">Notifications</h2>
-                <Toggle
-                  checked={notificationsEnabled}
-                  disabled={notificationsBusy}
-                  label={notificationsEnabled ? 'Désactiver les notifications' : 'Activer les notifications'}
-                  onChange={(enabled) => void toggleNotifications(enabled)}
-                />
-              </div>
-              <p className="mt-1 font-body text-sm text-muted">
-                Les rappels restent visibles dans l’application. Cet espace ne déclenche pas de notification du
-                téléphone.
-              </p>
-            </div>
-          </div>
-        </section>
-        <section className="surface space-y-3 p-5 h-fit">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-lg font-semibold">Mesure d’audience</h2>
-                <Toggle
-                  checked={consent === 'granted'}
-                  label={
-                    consent === 'granted'
-                      ? 'Refuser la mesure d’audience'
-                      : 'Accepter la mesure d’audience'
-                  }
-                  onChange={(enabled) => {
-                    const next = enabled ? 'granted' : 'denied'
-                    storeConsent(next)
-                    setConsent(next)
-                  }}
-                />
-              </div>
-              <p className="mt-1 font-body text-sm text-muted">
-                Microsoft Clarity et Google Analytics ne se chargent pas sans votre accord. Le refus coupe la mesure
-                d’audience.
-              </p>
-            </div>
-          </div>
-        </section>
-        <section className="surface space-y-3 p-5">
-          <h2 className="font-title text-lg font-semibold">Vos données</h2>
-          <p className="font-body text-sm text-muted">Export JSON complet, ou suppression du compte et des animaux dont vous êtes propriétaire.</p>
-          <Button
-            variant="secondary"
-            icon={<IconDownload className="h-4 w-4" />}
-            onClick={() => {
-              void exportAccountData()
-                .then((payload) => downloadText('vetopoil-donnees.json', JSON.stringify(payload, null, 2), 'application/json'))
-                .catch((exportError) => setError(getErrorMessage(exportError)))
-            }}
-          >
-            Télécharger mes données
-          </Button>
-          <Button variant="danger" onClick={() => setConfirmDelete(true)}>Supprimer mon compte</Button>
-        </section>
-      </div>
-      <ConfirmDialog
-        open={confirmDelete}
-        title="Supprimer le compte ?"
-        description="Les animaux dont vous êtes propriétaire et les données associées sont effacés. Cette action est définitive."
-        confirmLabel="Supprimer le compte"
-        busy={deleting}
-        error={error}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          setDeleting(true)
-          void deleteAccount()
-            .then(() => signOut())
-            .catch((deleteError) => {
-              setError(getErrorMessage(deleteError))
-              setDeleting(false)
-            })
-        }}
-      />
     </OwnerLayout>
   )
 }
