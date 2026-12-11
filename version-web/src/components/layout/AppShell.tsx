@@ -153,7 +153,7 @@ export function AppShell({
         Aller au contenu
       </a>
       <div className="flex min-h-dvh">
-        <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col border-r border-line-soft bg-surface lg:flex">
+        <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col bg-surface lg:flex">
           <div className="px-6 pb-2 pt-6">
             <Link to={homeTo} className="inline-block rounded-[12px]" aria-label="Vet'OPoil, accueil de l’espace">
               <Logo className="h-12 w-auto" />
@@ -188,7 +188,7 @@ export function AppShell({
           </div>
         </aside>
 
-        <aside className="sticky top-0 hidden h-dvh w-[84px] shrink-0 flex-col items-center border-r border-line-soft bg-surface py-5 md:flex lg:hidden">
+        <aside className="sticky top-0 hidden h-dvh w-[84px] shrink-0 flex-col items-center bg-surface py-5 md:flex lg:hidden">
           <Link to={homeTo} aria-label="Vet'OPoil, accueil de l’espace" className="rounded-[12px]">
             <Logo variant="mark" className="h-10 w-auto" />
           </Link>

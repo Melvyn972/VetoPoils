@@ -25,16 +25,13 @@ import { SelectField } from '../../components/ui/SelectField'
 import { Toggle } from '../../components/ui/Toggle'
 import { useAuth } from '../../context/AuthContext'
 import {
-  acceptShare,
   createAnimal,
   deleteAccount,
   exportAccountData,
   fetchAnimals,
   fetchExpenses,
-  fetchPendingInvitations,
   fetchRecentEvents,
   fetchReminders,
-  refuseShare,
   updateOwnerProfile,
 } from '../../features/owner/api'
 import { useAsync } from '../../hooks/useAsync'
@@ -44,7 +41,7 @@ import { downloadText } from '../../lib/download'
 import { getErrorMessage } from '../../lib/errors'
 import { ageLabel, daysUntil, formatEuro, formatShortDate } from '../../lib/format'
 import { ThemeChoiceControl } from '../../components/theme/ThemeChoice'
-import { getMedicalEventTypeLabel, getReminderStatusLabel, getShareRoleLabel } from '../../lib/medicalLabels'
+import { getMedicalEventTypeLabel, getReminderStatusLabel } from '../../lib/medicalLabels'
 import { rememberAnimal } from '../../lib/routes'
 import { requireSupabase } from '../../lib/supabase'
 import type { Animal, Expense, Reminder } from '../../types/owner'
@@ -167,7 +164,7 @@ export function DashboardPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <QuickLink to={first ? `/espace/animaux/${first.id}/analyse` : '/espace/animaux'} icon={<IconScan className="h-4 w-4" />} label="Smart Scan" />
+            <QuickLink to={first ? `/espace/animaux/${first.id}/documents` : '/espace/animaux'} icon={<IconScan className="h-4 w-4" />} label="Smart Scan" />
             <QuickLink to="/espace/code" icon={<IconQr className="h-4 w-4" />} label="Générer un code" />
             <QuickLink to={first ? `/espace/animaux/${first.id}/pdf` : '/espace/animaux'} icon={<IconFile className="h-4 w-4" />} label="Exporter PDF" />
             <QuickLink to={first ? `/espace/animaux/${first.id}/budget` : '/espace/animaux'} icon={<IconWallet className="h-4 w-4" />} label="Budget" />
@@ -357,7 +354,7 @@ export function NewAnimalPage() {
         description="Le poids saisi ici est enregistré comme une première pesée."
         back={{ to: '/espace/animaux', label: 'Mes animaux' }}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,520px)_280px]">
+      <div className="mx-auto grid w-full max-w-xl gap-6">
         <form onSubmit={handleSubmit} className="surface grid gap-4 p-5 sm:p-6">
           <Input label="Nom" value={nom} onChange={(event) => setNom(event.target.value)} required />
           <SelectField
@@ -450,59 +447,6 @@ function ReminderRow({ reminder, animalName }: { reminder: Reminder; animalName?
         </span>
       </span>
     </li>
-  )
-}
-
-export function SharesPage() {
-  const invitations = useAsync(fetchPendingInvitations)
-  const rows = (invitations.data ?? []) as Array<Record<string, unknown>>
-
-  return (
-    <OwnerLayout>
-      <PageHeader
-        eyebrow="Accès reçus"
-        title="Partage"
-        description="Invitations reçues. Celles que vous envoyez se gèrent sur la fiche de chaque animal."
-      />
-      {invitations.error ? <ErrorState message={invitations.error} onRetry={invitations.retry} /> : null}
-      {invitations.loading ? <ListSkeleton label="Chargement des invitations…" /> : null}
-      {!invitations.loading && rows.length === 0 ? (
-        <EmptyState
-          icon={<IconPaw className="h-6 w-6" />}
-          title="Aucune invitation en attente"
-          description="Quand un proche vous invite sur un dossier, la demande apparaît ici."
-        />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((row) => {
-            const id = String(row.id ?? '')
-            return (
-              <li key={id} className="surface flex flex-wrap items-center justify-between gap-3 p-4">
-                <span>
-                  <span className="block font-body text-sm font-semibold text-ink">{String(row.email_invite ?? 'Invitation')}</span>
-                  <span className="block font-body text-xs text-muted">{getShareRoleLabel(String(row.role ?? ''))}</span>
-                </span>
-                <span className="flex gap-2">
-                  <Button
-                    fullWidth={false}
-                    onClick={() => void acceptShare(id).then(() => invitations.setData(rows.filter((item) => item.id !== id)))}
-                  >
-                    Accepter
-                  </Button>
-                  <Button
-                    fullWidth={false}
-                    variant="ghost"
-                    onClick={() => void refuseShare(id).then(() => invitations.setData(rows.filter((item) => item.id !== id)))}
-                  >
-                    Refuser
-                  </Button>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </OwnerLayout>
   )
 }
 

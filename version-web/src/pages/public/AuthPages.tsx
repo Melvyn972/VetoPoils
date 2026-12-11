@@ -13,6 +13,12 @@ function LoadingNote() {
   return <p className="font-body text-sm text-muted">Chargement…</p>
 }
 
+// Retour vers le choix proprietaire / veterinaire
+const SIGNUP_BACK = {
+  backTo: '/inscription',
+  backLabel: 'Retour à la création de compte',
+} as const
+
 export function RoleChoicePage() {
   const { isLoading, role } = useAuth()
   if (isLoading) return <AuthFrame><LoadingNote /></AuthFrame>
@@ -51,7 +57,7 @@ export function OwnerSignupPage() {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  if (isLoading) return <AuthFrame><LoadingNote /></AuthFrame>
+  if (isLoading) return <AuthFrame {...SIGNUP_BACK}><LoadingNote /></AuthFrame>
   if (role) return <Navigate to={homePath(role)} replace />
 
   async function handleSubmit(event: FormEvent) {
@@ -72,7 +78,7 @@ export function OwnerSignupPage() {
   if (pendingEmail) return <EmailPendingPage email={pendingEmail} />
 
   return (
-    <AuthFrame>
+    <AuthFrame {...SIGNUP_BACK}>
       <h1 className="font-title text-[28px] font-semibold tracking-[-0.03em]">Compte propriétaire</h1>
       <p className="mt-2 font-body text-sm text-muted">La fiche de votre animal se crée juste après.</p>
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
@@ -108,7 +114,7 @@ export function VetSignupPage() {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  if (isLoading) return <AuthFrame><LoadingNote /></AuthFrame>
+  if (isLoading) return <AuthFrame {...SIGNUP_BACK}><LoadingNote /></AuthFrame>
   if (role) return <Navigate to={homePath(role)} replace />
 
   async function handleSubmit(event: FormEvent) {
@@ -133,7 +139,7 @@ export function VetSignupPage() {
   if (pendingEmail) return <EmailPendingPage email={pendingEmail} />
 
   return (
-    <AuthFrame>
+    <AuthFrame {...SIGNUP_BACK}>
       <h1 className="font-title text-[28px] font-semibold tracking-[-0.03em]">Compte vétérinaire</h1>
       <p className="mt-2 font-body text-sm text-muted">Un compte clinique pour retrouver vos patients. Le code d’accès, lui, n’en exige pas.</p>
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">

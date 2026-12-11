@@ -54,7 +54,7 @@ function SidebarAnimals({ data }: { data: OwnerData }) {
             to="/espace/animaux/nouveau"
             className="flex items-center gap-3 rounded-[12px] px-2.5 py-2 font-body text-sm font-medium text-primary hover:bg-mint-soft"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-dashed border-primary/40">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px]">
               <IconPlus className="h-4 w-4" />
             </span>
             Ajouter un animal
@@ -112,6 +112,7 @@ export function OwnerShell({ children }: { children?: ReactNode }) {
     { to: '/espace', label: 'Tableau de bord', icon: <IconHome />, end: true },
     { to: '/espace/animaux', label: 'Mes animaux', icon: <IconPaw /> },
     { to: '/espace/rappels', label: 'Rappels', icon: <IconBell />, badge: dueReminders },
+    { to: '/espace/code', label: 'Code véto', icon: <IconQr /> },
     { to: '/espace/partage', label: 'Partage', icon: <IconShare /> },
     { to: '/espace/partenaires', label: 'Partenaires', icon: <IconHandshake /> },
     { to: '/espace/compte', label: 'Paramètres', icon: <IconSettings /> },
@@ -138,7 +139,6 @@ export function OwnerShell({ children }: { children?: ReactNode }) {
           initials: initials(name),
           links: [
             { to: '/espace/compte', label: 'Paramètres du compte', icon: <IconSettings className="h-[18px] w-[18px]" /> },
-            { to: '/espace/partage', label: 'Invitations reçues', icon: <IconShare className="h-[18px] w-[18px]" /> },
           ],
           onSignOut: () => void signOut(),
         }}

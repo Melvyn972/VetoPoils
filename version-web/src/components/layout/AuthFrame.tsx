@@ -11,7 +11,18 @@ const POINTS = [
   { Icon: IconClock, title: 'Le suivi entre deux visites', text: 'Rappels, poids, dépenses et journal au même endroit.' },
 ]
 
-export function AuthFrame({ children }: { children: ReactNode }) {
+interface AuthFrameProps {
+  children: ReactNode
+  // Lien de retour en haut a gauche (ex. choix de role apres une erreur)
+  backTo?: string
+  backLabel?: string
+}
+
+export function AuthFrame({
+  children,
+  backTo = '/',
+  backLabel = 'Retour à l’accueil',
+}: AuthFrameProps) {
   const scope = useRef<HTMLDivElement>(null)
 
   useGSAP(
@@ -40,11 +51,11 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         {/* Haut de page : retour a gauche, logo a droite */}
         <div className="flex items-center justify-between gap-4">
           <Link
-            to="/"
+            to={backTo}
             className="inline-flex min-h-11 items-center gap-2 font-body text-sm text-muted transition-colors hover:text-primary"
           >
             <IconArrowLeft className="h-4 w-4" />
-            Retour à l’accueil
+            {backLabel}
           </Link>
           <Link to="/" className="inline-flex min-h-11 shrink-0 items-center rounded-[12px]" aria-label="Vet'OPoil, retour à l’accueil">
             <Logo className="h-10 w-auto sm:h-12" />

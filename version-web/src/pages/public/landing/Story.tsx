@@ -105,7 +105,7 @@ function PaperFace({ kind, title, lines }: { kind: PaperKind; title: string; lin
     return (
       <div className="w-[176px] bg-white px-3.5 py-3 font-mono text-[10.5px] text-[#3a3a3a]">
         <p className="text-center font-semibold uppercase tracking-[0.2em]">{title}</p>
-        <p className="mt-2 border-y border-dashed border-[#c9c9c9] py-1.5">{lines[0]}</p>
+        <p className="mt-2 py-1.5">{lines[0]}</p>
         <p className="mt-1.5 text-right font-semibold">{lines[1]}</p>
       </div>
     )
